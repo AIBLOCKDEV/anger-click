@@ -4,6 +4,7 @@
 *.pyc
 *.swp
 .DS_Store
+**/.DS_Store
 .atom/
 .build/
 .buildlog/
@@ -11,6 +12,15 @@
 .svn/
 .swiftpm/
 migrate_working_dir/
+.superpowers/
+
+# Local Gradle & Android SDK/Signing secrets
+.gradle/
+**/android/.gradle/
+**/android/local.properties
+**/android/key.properties
+**/*.jks
+**/*.keystore
 
 # IntelliJ related
 *.iml
