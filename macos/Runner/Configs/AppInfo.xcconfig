@@ -8,7 +8,7 @@
 PRODUCT_NAME = Anger Click
 
 // The application's bundle identifier
-PRODUCT_BUNDLE_IDENTIFIER = com.angerclick.app
+PRODUCT_BUNDLE_IDENTIFIER = dev.aiblock.angerclick
 
 // The copyright displayed in application information
-PRODUCT_COPYRIGHT = Copyright © 2026 com.angerclick. All rights reserved.
+PRODUCT_COPYRIGHT = Copyright © 2026 AIBLOCKDEV. All rights reserved.

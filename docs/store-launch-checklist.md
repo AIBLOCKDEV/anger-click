@@ -43,7 +43,7 @@ Columnas clave disponibles para modelado:
 
 Pasa las credenciales públicas de Supabase exclusivamente en tiempo de compilación:
 
-### Android (Google Play App Bundle)
+### Android (Google Play App Bundle — `dev.aiblock.angerclick`)
 1. Acepta las licencias pendientes del Android SDK una vez:
    ```bash
    flutter doctor --android-licenses
@@ -52,7 +52,7 @@ Pasa las credenciales públicas de Supabase exclusivamente en tiempo de compilac
    ```bash
    keytool -genkey -v -keystore ~/anger-click-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
    ```
-3. Crea `android/key.properties` (ignorado por `.gitignore`):
+3. Copia `android/key.properties.example` a `android/key.properties` (ignorado por `.gitignore`):
    ```properties
    storePassword=TU_PASSWORD
    keyPassword=TU_PASSWORD

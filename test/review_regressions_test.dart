@@ -512,4 +512,24 @@ void main() {
 
     await controller.disposeResources();
   });
+
+  test('Android production config: unified package dev.aiblock.angerclick, privacy manifest, proguard, and adaptive icon', () {
+    final mainActivity = File('android/app/src/main/kotlin/dev/aiblock/angerclick/MainActivity.kt');
+    expect(mainActivity.existsSync(), isTrue);
+    expect(mainActivity.readAsStringSync(), contains('package dev.aiblock.angerclick'));
+
+    final appGradle = File('android/app/build.gradle.kts');
+    expect(appGradle.existsSync(), isTrue);
+    final gradleText = appGradle.readAsStringSync();
+    expect(gradleText, contains('applicationId = "dev.aiblock.angerclick"'));
+    expect(gradleText, contains('isMinifyEnabled = true'));
+    expect(gradleText, contains('isShrinkResources = true'));
+
+    expect(File('android/app/proguard-rules.pro').existsSync(), isTrue);
+    expect(File('android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml').existsSync(), isTrue);
+
+    final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();
+    expect(manifest, contains('android:allowBackup="false"'));
+    expect(manifest, contains('android:enableOnBackInvokedCallback="true"'));
+  });
 }
