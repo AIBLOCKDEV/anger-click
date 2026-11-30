@@ -493,7 +493,7 @@ class LocalDatabaseRepository {
   }) async {
     final rows = await _db.query(
       'episodes',
-      orderBy: 'occurred_at_utc DESC',
+      orderBy: 'occurred_at_utc DESC, rowid DESC',
     );
     var list = rows.map(RageEpisode.fromDbMap);
     if (minIntensity != null) {
@@ -517,7 +517,7 @@ class LocalDatabaseRepository {
   Future<RageEpisode?> getLatestEpisode() async {
     final rows = await _db.query(
       'episodes',
-      orderBy: 'occurred_at_utc DESC',
+      orderBy: 'occurred_at_utc DESC, rowid DESC',
       limit: 1,
     );
     if (rows.isEmpty) return null;
@@ -725,7 +725,7 @@ class LocalDatabaseRepository {
   Future<List<ZenSession>> listZenSessions({int? limit}) async {
     final rows = await _db.query(
       'zen_sessions',
-      orderBy: 'started_at_utc DESC',
+      orderBy: 'started_at_utc DESC, rowid DESC',
       limit: limit,
     );
     return rows.map(ZenSession.fromDbMap).toList();

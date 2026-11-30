@@ -15,6 +15,7 @@ void main() {
       inMemoryDatabasePath,
       options: OpenDatabaseOptions(
         version: 1,
+        singleInstance: false,
         onCreate: LocalDatabaseRepository.onCreateSchema,
       ),
     );
