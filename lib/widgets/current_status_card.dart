@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
-import '../services/data_manager.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/app_theme.dart';
 
 class CurrentStatusCard extends StatefulWidget {
-  final VoidCallback onRageClick;
-  final VoidCallback onZenClick;
-
   const CurrentStatusCard({
     super.key,
+    required this.todayCount,
     required this.onRageClick,
     required this.onZenClick,
   });
+
+  final int todayCount;
+  final VoidCallback onRageClick;
+  final VoidCallback onZenClick;
 
   @override
   State<CurrentStatusCard> createState() => _CurrentStatusCardState();
@@ -26,10 +29,21 @@ class _CurrentStatusCardState extends State<CurrentStatusCard>
     _controller = AnimationController(
       duration: const Duration(seconds: 1),
       vsync: this,
-    )..repeat(reverse: true);
+    );
     _scaleAnimation = Tween<double>(begin: 1.0, end: 1.1).animate(
       CurvedAnimation(parent: _controller, curve: Curves.easeInOut),
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _controller.stop();
+      _controller.value = 0.0;
+    } else if (!_controller.isAnimating) {
+      _controller.repeat(reverse: true);
+    }
   }
 
   @override
@@ -40,23 +54,15 @@ class _CurrentStatusCardState extends State<CurrentStatusCard>
 
   @override
   Widget build(BuildContext context) {
-    final dataManager = DataManager.instance;
-    final todayCount = dataManager.getTodayCount();
-
+    final l10n = AppLocalizations.of(context)!;
     return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
-            const Text(
-              'Current Status',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1F2937),
-              ),
+            Text(
+              l10n.currentStatusTitle,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             Stack(
@@ -67,16 +73,17 @@ class _CurrentStatusCardState extends State<CurrentStatusCard>
                   builder: (context, child) {
                     return Transform.scale(
                       scale: _scaleAnimation.value,
-                      child: Container(
-                        width: 160,
-                        height: 160,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFECDD3).withOpacity(0.2),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
+                      child: child,
                     );
                   },
+                  child: Container(
+                    width: 152,
+                    height: 152,
+                    decoration: BoxDecoration(
+                      color: AppTheme.softRose.withValues(alpha: 0.25),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
                 ),
                 AnimatedBuilder(
                   animation: _scaleAnimation,
@@ -86,40 +93,39 @@ class _CurrentStatusCardState extends State<CurrentStatusCard>
                       child: child,
                     );
                   },
-                  child: Container(
-                    width: 96,
-                    height: 96,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFFF43F5E),
-                      shape: BoxShape.circle,
-                    ),
-                    child: IconButton(
-                      icon:
-                          const Icon(Icons.bolt, color: Colors.white, size: 32),
-                      onPressed: widget.onRageClick,
-                      disabledColor: Colors.grey,
+                  child: Material(
+                    color: AppTheme.primaryRose,
+                    shape: const CircleBorder(),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: widget.onRageClick,
+                      child: const SizedBox(
+                        width: 96,
+                        height: 96,
+                        child: Icon(Icons.bolt, color: Colors.white, size: 34),
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Click when you feel angry',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+            const SizedBox(height: 12),
+            Text(
+              l10n.clickWhenAngry,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
             Text(
-              '$todayCount',
+              '${widget.todayCount}',
               style: const TextStyle(
                 fontSize: 32,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFFF43F5E),
+                color: AppTheme.primaryRose,
               ),
             ),
-            const Text(
-              'episodes today',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+            Text(
+              l10n.episodesTodayLabel(widget.todayCount),
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),
             SizedBox(
@@ -127,9 +133,9 @@ class _CurrentStatusCardState extends State<CurrentStatusCard>
               child: ElevatedButton.icon(
                 onPressed: widget.onZenClick,
                 icon: const Icon(Icons.eco),
-                label: const Text('Zen Mode'),
+                label: Text(l10n.zenModeButton),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF6366F1),
+                  backgroundColor: AppTheme.accentIndigo,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),

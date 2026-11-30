@@ -1,81 +1,82 @@
 import 'package:flutter/material.dart';
-import '../services/data_manager.dart';
+import '../l10n/app_localizations.dart';
+import '../models/dashboard_stats.dart';
+import '../theme/app_theme.dart';
+import '../utils/date_keys.dart';
 
 class ProgressCard extends StatelessWidget {
-  const ProgressCard({super.key});
+  const ProgressCard({
+    super.key,
+    required this.stats,
+    required this.dailyGoal,
+  });
+
+  final DashboardStats stats;
+  final int dailyGoal;
 
   @override
   Widget build(BuildContext context) {
-    final dataManager = DataManager.instance;
-    final appState = dataManager.appState;
-    final todayCount = dataManager.getTodayCount();
-    final progress = (todayCount / appState.goals.daily * 100).clamp(0, 100);
+    final l10n = AppLocalizations.of(context)!;
+    final progressPct =
+        ((stats.todayCount / dailyGoal) * 100).clamp(0.0, 100.0);
 
-    final weeklyTotal = appState.weekly.reduce((a, b) => a + b);
-    final monthlyCount = appState.monthly[DateTime.now().month - 1];
-    final yearlyCount = appState.yearly[DateTime.now().year.toString()] ?? 0;
-
-    final xpForCurrentLevel = dataManager.getXPForLevel(appState.profile.level);
-    final xpForNextLevel =
-        dataManager.getXPForLevel(appState.profile.level + 1);
-    final xpInCurrentLevel = appState.profile.xp - xpForCurrentLevel;
-    final xpNeededForNextLevel = xpForNextLevel - xpForCurrentLevel;
-    final xpProgress = xpNeededForNextLevel > 0
-        ? (xpInCurrentLevel / xpNeededForNextLevel * 100).clamp(0, 100)
+    final xpCurrentFloor = DateKeys.xpThresholdForLevel(stats.level);
+    final xpNext = DateKeys.xpThresholdForLevel(stats.level + 1);
+    final xpSpan = xpNext - xpCurrentFloor;
+    final xpProgress = xpSpan > 0
+        ? ((stats.xp - xpCurrentFloor) / xpSpan).clamp(0.0, 1.0)
         : 0.0;
 
-    String progressText = "Keep going! Every day is a new opportunity.";
-    Color progressColor = const Color(0xFFF43F5E);
+    late final String statusText;
+    Color statusColor = AppTheme.primaryRose;
     IconData? statusIcon;
 
-    if (todayCount >= appState.goals.daily + 4) {
-      progressText = "SYSTEM LOCKED!";
-      progressColor = Colors.red;
-      statusIcon = Icons.local_fire_department;
-    } else if (todayCount >= appState.goals.daily + 2) {
-      progressText = "DANGER! System will lock soon!";
-      progressColor = Colors.deepOrange;
+    if (stats.todayCount >= dailyGoal + 4) {
+      statusText = l10n.statusCooldownActive;
+      statusColor = Colors.red;
+      statusIcon = Icons.pause_circle_filled;
+    } else if (stats.todayCount >= dailyGoal + 2) {
+      statusText = l10n.statusDangerZone;
+      statusColor = Colors.deepOrange;
       statusIcon = Icons.warning_amber_rounded;
-    } else if (todayCount >= appState.goals.daily + 1) {
-      progressText = "WARNING! You're over the limit!";
-      progressColor = Colors.orange;
+    } else if (stats.todayCount >= dailyGoal + 1) {
+      statusText = l10n.statusOverLimit;
+      statusColor = Colors.orange;
       statusIcon = Icons.warning;
-    } else if (progress >= 100) {
-      progressText = "You've reached your daily limit. Find ways to calm down.";
-      progressColor = const Color(0xFFF43F5E);
-    } else if (progress > 50) {
-      progressText = "You're approaching your limit. Take deep breaths.";
-    } else if (progress > 0) {
-      progressText = "It's normal to feel upset once a day—take it easy.";
+    } else if (progressPct >= 100) {
+      statusText = l10n.statusReachedLimit;
+    } else if (progressPct > 50) {
+      statusText = l10n.statusApproachingLimit;
+    } else if (progressPct > 0) {
+      statusText = l10n.statusNormalDay;
     } else {
-      progressText = "Excellent! No anger episodes today.";
+      statusText = l10n.statusZeroToday;
     }
 
     return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Your Progress',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1F2937),
-              ),
+            Text(
+              l10n.yourProgressTitle,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
             ),
             const SizedBox(height: 16),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Daily limit', style: TextStyle(fontSize: 12)),
                 Text(
-                  '${progress.round()}%',
+                  l10n.dailyLimitLabel(dailyGoal),
+                  style: const TextStyle(fontSize: 12),
+                ),
+                Text(
+                  '${progressPct.round()}%',
                   style: const TextStyle(
-                      fontSize: 12, fontWeight: FontWeight.w600),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ),
@@ -83,27 +84,28 @@ class ProgressCard extends StatelessWidget {
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
-                value: progress / 100,
+                value: progressPct / 100,
                 minHeight: 8,
-                backgroundColor: Colors.grey[200],
-                valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+                backgroundColor: Colors.grey.withValues(alpha: 0.2),
+                valueColor: AlwaysStoppedAnimation<Color>(statusColor),
               ),
             ),
-            const SizedBox(height: 8),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Row(
               children: [
                 if (statusIcon != null) ...[
-                  Icon(statusIcon, size: 16, color: progressColor),
-                  const SizedBox(width: 4),
+                  Icon(statusIcon, size: 16, color: statusColor),
+                  const SizedBox(width: 6),
                 ],
                 Expanded(
                   child: Text(
-                    progressText,
+                    statusText,
                     style: TextStyle(
-                        fontSize: 12,
-                        color:
-                            statusIcon != null ? progressColor : Colors.grey),
+                      fontSize: 12,
+                      color: statusIcon != null
+                          ? statusColor
+                          : Theme.of(context).textTheme.bodySmall?.color,
+                    ),
                   ),
                 ),
               ],
@@ -112,47 +114,39 @@ class ProgressCard extends StatelessWidget {
             Row(
               children: [
                 Expanded(
-                  child: _buildStatCard('$weeklyTotal', 'this week'),
+                  child: _StatTile(
+                    value: '${stats.thisWeekCount}',
+                    label: l10n.statThisWeek,
+                    color: AppTheme.primaryRose,
+                    bgColor: AppTheme.softRose.withValues(alpha: 0.25),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildStatCard('$monthlyCount', 'this month'),
+                  child: _StatTile(
+                    value: '${stats.thisMonthCount}',
+                    label: l10n.statThisMonth,
+                    color: AppTheme.primaryRose,
+                    bgColor: AppTheme.softRose.withValues(alpha: 0.25),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: _buildStatCard('$yearlyCount', 'this year'),
+                  child: _StatTile(
+                    value: '${stats.thisYearCount}',
+                    label: l10n.statThisYear,
+                    color: AppTheme.primaryRose,
+                    bgColor: AppTheme.softRose.withValues(alpha: 0.25),
+                  ),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[100],
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Column(
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Text('🔥', style: TextStyle(fontSize: 20)),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${appState.streaks.current}',
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.orange,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const Text(
-                          'day streak',
-                          style: TextStyle(fontSize: 10, color: Colors.grey),
-                        ),
-                      ],
-                    ),
+                  child: _StatTile(
+                    value: '${stats.currentStreak}',
+                    label: l10n.statDayStreak,
+                    leadingIcon: Icons.local_fire_department,
+                    color: Colors.orange.shade700,
+                    bgColor: Colors.orange.withValues(alpha: 0.16),
                   ),
                 ),
               ],
@@ -162,22 +156,22 @@ class ProgressCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text(
-                  'Level ${appState.profile.level}',
+                  l10n.levelLabel(stats.level),
                   style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 Text(
-                  '${appState.profile.xp} / $xpForNextLevel XP',
-                  style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  l10n.xpProgressLabel(stats.xp, xpNext),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
-                value: xpProgress / 100,
+                value: xpProgress,
                 minHeight: 6,
-                backgroundColor: Colors.grey[200],
+                backgroundColor: Colors.grey.withValues(alpha: 0.2),
                 valueColor: const AlwaysStoppedAnimation<Color>(Colors.blue),
               ),
             ),
@@ -186,27 +180,57 @@ class ProgressCard extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildStatCard(String value, String label) {
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.value,
+    required this.label,
+    required this.color,
+    required this.bgColor,
+    this.leadingIcon,
+  });
+
+  final String value;
+  final String label;
+  final Color color;
+  final Color bgColor;
+  final IconData? leadingIcon;
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFFFECDD3).withOpacity(0.3),
-        borderRadius: BorderRadius.circular(8),
+        color: bgColor,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         children: [
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFFF43F5E),
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              if (leadingIcon != null) ...[
+                Icon(leadingIcon, size: 18, color: color),
+                const SizedBox(width: 2),
+              ],
+              Text(
+                value,
+                style: TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 2),
           Text(
             label,
-            style: const TextStyle(fontSize: 10, color: Colors.grey),
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.labelSmall,
           ),
         ],
       ),

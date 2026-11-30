@@ -1,202 +1,249 @@
 import 'package:flutter/material.dart';
-import '../services/data_manager.dart';
+import '../l10n/app_localizations.dart';
+import '../models/rage_episode.dart';
+import '../theme/app_theme.dart';
+import '../utils/trigger_localization.dart';
+
+class EpisodeFormResult {
+  final int intensity;
+  final String? notes;
+  final List<String> tags;
+  final List<String> newCustomTriggers;
+
+  const EpisodeFormResult({
+    required this.intensity,
+    required this.notes,
+    required this.tags,
+    this.newCustomTriggers = const [],
+  });
+}
 
 class NoteModal extends StatefulWidget {
-  final VoidCallback onSave;
+  const NoteModal({
+    super.key,
+    required this.customTriggers,
+    this.initialEpisode,
+  });
 
-  const NoteModal({super.key, required this.onSave});
+  final List<String> customTriggers;
+  final RageEpisode? initialEpisode;
 
   @override
   State<NoteModal> createState() => _NoteModalState();
 }
 
 class _NoteModalState extends State<NoteModal> {
-  double _intensity = 5.0;
-  final TextEditingController _notesController = TextEditingController();
-  final List<String> _selectedTags = [];
-  final List<String> _predefinedTags = ['Work', 'Family', 'Traffic', 'Money', 'Other'];
+  late double _intensity;
+  late TextEditingController _notesController;
+  final TextEditingController _customTriggerController = TextEditingController();
+  late List<String> _availableCustomTriggers;
+  late List<String> _selectedTags;
+  final List<String> _newCustomTriggers = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final ep = widget.initialEpisode;
+    _intensity = (ep?.intensity ?? 5).toDouble();
+    _notesController = TextEditingController(text: ep?.notes ?? '');
+    _selectedTags = List<String>.from(ep?.tags ?? const []);
+    _availableCustomTriggers = List<String>.from(widget.customTriggers);
+    for (final tag in _selectedTags) {
+      if (!TriggerCatalog.canonicalCodes.contains(tag) &&
+          !_availableCustomTriggers.contains(tag)) {
+        _availableCustomTriggers.add(tag);
+      }
+    }
+  }
 
   @override
   void dispose() {
     _notesController.dispose();
+    _customTriggerController.dispose();
     super.dispose();
+  }
+
+  void _addCustomTag() {
+    final raw = _customTriggerController.text.trim();
+    if (raw.isEmpty) return;
+    final normalized = TriggerCatalog.normalizeTag(raw);
+    setState(() {
+      if (!TriggerCatalog.canonicalCodes.contains(normalized) &&
+          !_availableCustomTriggers.contains(normalized)) {
+        _availableCustomTriggers.add(normalized);
+        _newCustomTriggers.add(normalized);
+      }
+      if (!_selectedTags.contains(normalized)) {
+        _selectedTags.add(normalized);
+      }
+      _customTriggerController.clear();
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final allTriggers = [
+      ...TriggerCatalog.canonicalCodes,
+      ..._availableCustomTriggers,
+    ];
+    final isEdit = widget.initialEpisode != null;
+
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
         left: 16,
         right: 16,
         top: 16,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Record Episode',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isEdit ? l10n.editEpisodeTitle : l10n.recordEpisodeTitle,
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Intensity (1-10)',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
+            const SizedBox(height: 16),
+            Text(
+              l10n.intensityLabel,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Slider(
-                  value: _intensity,
-                  min: 1,
-                  max: 10,
-                  divisions: 9,
-                  label: _intensity.round().toString(),
-                  onChanged: (value) {
-                    setState(() {
-                      _intensity = value;
-                    });
-                  },
-                ),
-              ),
-              Container(
-                width: 40,
-                alignment: Alignment.center,
-                child: Text(
-                  _intensity.round().toString(),
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFFF43F5E),
+            Row(
+              children: [
+                Expanded(
+                  child: Slider(
+                    value: _intensity,
+                    min: 1,
+                    max: 10,
+                    divisions: 9,
+                    label: _intensity.round().toString(),
+                    onChanged: (value) => setState(() => _intensity = value),
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Notes (optional)',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            controller: _notesController,
-            maxLines: 2,
-            decoration: InputDecoration(
-              hintText: 'What triggered your anger? How did you handle it?',
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(8),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Text(
-            'Triggers',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.bold,
-              color: Color(0xFF1F2937),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: _predefinedTags.map((tag) {
-              final isSelected = _selectedTags.contains(tag);
-              return FilterChip(
-                label: Text(tag),
-                selected: isSelected,
-                onSelected: (selected) {
-                  setState(() {
-                    if (selected) {
-                      _selectedTags.add(tag);
-                    } else {
-                      _selectedTags.remove(tag);
-                    }
-                  });
-                },
-                selectedColor: const Color(0xFF4F46E5),
-                labelStyle: TextStyle(
-                  color: isSelected ? Colors.white : Colors.black,
+                SizedBox(
+                  width: 40,
+                  child: Text(
+                    _intensity.round().toString(),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: AppTheme.primaryRose,
+                    ),
+                  ),
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cancel'),
-              ),
-              const SizedBox(width: 8),
-              ElevatedButton(
-                onPressed: _saveNote,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF43F5E),
-                  foregroundColor: Colors.white,
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              l10n.notesOptionalLabel,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _notesController,
+              maxLines: 2,
+              decoration: InputDecoration(
+                hintText: l10n.notesHint,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Text('Save'),
               ),
-            ],
-          ),
-        ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              l10n.triggersLabel,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: allTriggers.map((tag) {
+                final isSelected = _selectedTags.contains(tag);
+                return FilterChip(
+                  label: Text(localizedTriggerLabel(l10n, tag)),
+                  selected: isSelected,
+                  onSelected: (selected) {
+                    setState(() {
+                      if (selected) {
+                        _selectedTags.add(tag);
+                      } else {
+                        _selectedTags.remove(tag);
+                      }
+                    });
+                  },
+                  selectedColor: AppTheme.accentIndigo,
+                  checkmarkColor: Colors.white,
+                  labelStyle: TextStyle(
+                    color: isSelected ? Colors.white : null,
+                  ),
+                );
+              }).toList(),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _customTriggerController,
+                    textInputAction: TextInputAction.done,
+                    onSubmitted: (_) => _addCustomTag(),
+                    decoration: InputDecoration(
+                      hintText: l10n.addCustomTriggerHint,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: _addCustomTag,
+                  icon: const Icon(Icons.add),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(l10n.actionCancel),
+                ),
+                const SizedBox(width: 8),
+                ElevatedButton(
+                  onPressed: () {
+                    final notesText = _notesController.text.trim();
+                    Navigator.of(context).pop(
+                      EpisodeFormResult(
+                        intensity: _intensity.round(),
+                        notes: notesText.isEmpty ? null : notesText,
+                        tags: List<String>.unmodifiable(_selectedTags),
+                        newCustomTriggers:
+                            List<String>.unmodifiable(_newCustomTriggers),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primaryRose,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: Text(l10n.actionSave),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
-
-  void _saveNote() {
-    final intensity = _intensity.round();
-    final notes = _notesController.text.trim();
-    final tags = _selectedTags.isNotEmpty ? _selectedTags : null;
-    
-    DataManager.instance.addRageEpisode(intensity, notes.isEmpty ? null : notes, tags);
-    
-    widget.onSave();
-    
-    if (intensity == 10) {
-      Navigator.pop(context);
-      Future.delayed(const Duration(milliseconds: 300), () {
-        showDialog(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: const Text('Whoa, level 10!'),
-            content: const Text('Take a deep breath. Here\'s a reminder to relax.'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Got it'),
-              ),
-            ],
-          ),
-        );
-      });
-    } else if (intensity >= 8) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Remember your health comes first, it\'s not worth getting this angry.'),
-        ),
-      );
-    }
-  }
 }
-

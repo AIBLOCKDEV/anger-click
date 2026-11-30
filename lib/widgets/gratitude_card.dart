@@ -1,9 +1,21 @@
 import 'package:flutter/material.dart';
-import '../services/data_manager.dart';
-import '../utils/date_utils.dart' as date_utils;
+import '../l10n/app_localizations.dart';
+import '../models/gratitude_entry.dart';
+import '../theme/app_theme.dart';
 
 class GratitudeCard extends StatefulWidget {
-  const GratitudeCard({super.key});
+  const GratitudeCard({
+    super.key,
+    required this.todayEntry,
+    required this.yesterdayEntry,
+    required this.pastEntries,
+    required this.onSave,
+  });
+
+  final GratitudeEntry? todayEntry;
+  final GratitudeEntry? yesterdayEntry;
+  final List<GratitudeEntry> pastEntries;
+  final ValueChanged<String> onSave;
 
   @override
   State<GratitudeCard> createState() => _GratitudeCardState();
@@ -11,22 +23,29 @@ class GratitudeCard extends StatefulWidget {
 
 class _GratitudeCardState extends State<GratitudeCard> {
   final TextEditingController _controller = TextEditingController();
-  final DataManager _dataManager = DataManager.instance;
-  bool _isSaved = false;
+  bool _dirty = false;
 
   @override
   void initState() {
     super.initState();
-    _loadGratitude();
+    _syncFromProps();
   }
 
-  void _loadGratitude() {
-    final todayStr = date_utils.getFormattedDate(DateTime.now());
-    final entry = _dataManager.getGratitudeEntry(todayStr);
-    if (entry != null) {
-      _controller.text = entry.text;
-      _isSaved = true;
+  @override
+  void didUpdateWidget(covariant GratitudeCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.todayEntry?.text != widget.todayEntry?.text ||
+        oldWidget.todayEntry?.id != widget.todayEntry?.id) {
+      _syncFromProps();
     }
+  }
+
+  void _syncFromProps() {
+    final incoming = widget.todayEntry?.text ?? '';
+    if (_controller.text != incoming) {
+      _controller.text = incoming;
+    }
+    _dirty = false;
   }
 
   @override
@@ -35,95 +54,155 @@ class _GratitudeCardState extends State<GratitudeCard> {
     super.dispose();
   }
 
+  void _showPastEntriesSheet() {
+    final l10n = AppLocalizations.of(context)!;
+    showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.gratitudeTitle,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (widget.pastEntries.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 20),
+                    child: Center(child: Text(l10n.noPastGratitude)),
+                  )
+                else
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      itemCount: widget.pastEntries.length,
+                      separatorBuilder: (_, __) => const Divider(),
+                      itemBuilder: (_, index) {
+                        final item = widget.pastEntries[index];
+                        return ListTile(
+                          title: Text(item.text),
+                          subtitle: Text(item.localDate),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final yesterday = DateTime.now().subtract(const Duration(days: 1));
-    final yesterdayStr = date_utils.getFormattedDate(yesterday);
-    final yesterdayEntry = _dataManager.getGratitudeEntry(yesterdayStr);
+    final l10n = AppLocalizations.of(context)!;
+    final hasToday = widget.todayEntry != null;
+    final buttonLabel =
+        hasToday ? l10n.updateTodayEntry : l10n.saveTodayEntry;
 
     return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Gratitude Journal',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1F2937),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.gratitudeTitle,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: _showPastEntriesSheet,
+                  child: Text(l10n.viewPastGratitude),
+                ),
+              ],
             ),
-            if (yesterdayEntry != null) ...[
-              const SizedBox(height: 16),
+            if (widget.yesterdayEntry != null) ...[
+              const SizedBox(height: 10),
               Container(
+                width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.yellow[50],
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: Colors.yellow[200]!),
+                  color: Colors.amber.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Yesterday you were grateful for:',
-                      style: TextStyle(
-                        fontSize: 10,
+                      l10n.yesterdayGratitudeLabel,
+                      style: const TextStyle(
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
-                        color: Colors.yellow[900],
                       ),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      yesterdayEntry.text,
-                      style: TextStyle(
-                        fontSize: 12,
+                      widget.yesterdayEntry!.text,
+                      style: const TextStyle(
+                        fontSize: 13,
                         fontStyle: FontStyle.italic,
-                        color: Colors.yellow[900],
                       ),
                     ),
                   ],
                 ),
               ),
             ],
-            const SizedBox(height: 16),
-            const Text(
-              'What are you grateful for today?',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1F2937),
-              ),
+            const SizedBox(height: 14),
+            Text(
+              l10n.todayGratitudePrompt,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             TextField(
               controller: _controller,
-              enabled: !_isSaved,
               maxLines: 3,
+              onChanged: (_) => setState(() => _dirty = true),
               decoration: InputDecoration(
-                hintText: 'Write something positive...',
+                hintText: l10n.gratitudeHint,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
-                filled: true,
-                fillColor: Colors.grey[50],
               ),
             ),
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: _isSaved ? null : _saveGratitude,
+                onPressed: _controller.text.trim().isEmpty || (hasToday && !_dirty)
+                    ? null
+                    : () {
+                        final text = _controller.text.trim();
+                        if (text.isEmpty) return;
+                        widget.onSave(text);
+                        setState(() => _dirty = false);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(l10n.gratitudeSavedSnack)),
+                        );
+                      },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: _isSaved ? Colors.grey : Colors.yellow[600],
+                  backgroundColor: AppTheme.accentIndigo,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                child: Text(_isSaved ? 'Saved for Today' : "Save Today's Entry"),
+                child: Text(buttonLabel),
               ),
             ),
           ],
@@ -131,18 +210,4 @@ class _GratitudeCardState extends State<GratitudeCard> {
       ),
     );
   }
-
-  void _saveGratitude() {
-    final text = _controller.text.trim();
-    if (text.isNotEmpty) {
-      _dataManager.saveGratitudeEntry(text);
-      setState(() {
-        _isSaved = true;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Gratitude entry saved!')),
-      );
-    }
-  }
 }
-

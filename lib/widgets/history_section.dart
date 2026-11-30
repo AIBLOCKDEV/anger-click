@@ -1,79 +1,106 @@
 import 'package:flutter/material.dart';
-import '../services/data_manager.dart';
-import '../models/rage_episode.dart';
 import 'package:intl/intl.dart';
-import 'ai_coach_modal.dart';
+import '../l10n/app_localizations.dart';
+import '../models/rage_episode.dart';
+import '../theme/app_theme.dart';
+import '../utils/trigger_localization.dart';
 
 class HistorySection extends StatelessWidget {
-  const HistorySection({super.key});
+  const HistorySection({
+    super.key,
+    required this.episodes,
+    required this.onCoachTap,
+    required this.onSeeAllTap,
+  });
+
+  final List<RageEpisode> episodes;
+  final ValueChanged<RageEpisode> onCoachTap;
+  final VoidCallback onSeeAllTap;
 
   @override
   Widget build(BuildContext context) {
-    final dataManager = DataManager.instance;
-    final history = dataManager.appState.history;
+    final l10n = AppLocalizations.of(context)!;
 
-    if (history.isEmpty) {
+    if (episodes.isEmpty) {
       return Card(
-        elevation: 4,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        child: const Padding(
-          padding: EdgeInsets.all(16),
-          child: Center(
-            child: Text('No records yet'),
-          ),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Center(child: Text(l10n.noRecordsYet)),
         ),
       );
     }
 
-    final sortedHistory = List<RageEpisode>.from(history)
-      ..sort((a, b) =>
-          DateTime.parse(b.timestamp).compareTo(DateTime.parse(a.timestamp)));
-
     return Card(
-      elevation: 4,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Recent History',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF1F2937),
-              ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    l10n.recentHistoryTitle,
+                    style: const TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: onSeeAllTap,
+                  child: Text(l10n.seeAllHistory),
+                ),
+              ],
             ),
-            const SizedBox(height: 16),
-            SizedBox(
-              height: 400,
-              child: ListView.builder(
-                itemCount:
-                    sortedHistory.length > 10 ? 10 : sortedHistory.length,
-                itemBuilder: (context, index) {
-                  final entry = sortedHistory[index];
-                  return _buildHistoryItem(context, entry);
-                },
-              ),
+            const SizedBox(height: 8),
+            ListView.builder(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: episodes.length,
+              itemBuilder: (context, index) {
+                return EpisodeTile(
+                  episode: episodes[index],
+                  onCoachTap: () => onCoachTap(episodes[index]),
+                );
+              },
             ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildHistoryItem(BuildContext context, RageEpisode entry) {
-    final date = DateTime.parse(entry.timestamp);
-    final dateFormat = DateFormat('MM/dd/yyyy');
-    final timeFormat = DateFormat('HH:mm');
+class EpisodeTile extends StatelessWidget {
+  const EpisodeTile({
+    super.key,
+    required this.episode,
+    required this.onCoachTap,
+    this.onEditTap,
+    this.onDeleteTap,
+  });
 
-    Color intensityColor;
-    if (entry.intensity <= 3) {
+  final RageEpisode episode;
+  final VoidCallback onCoachTap;
+  final VoidCallback? onEditTap;
+  final VoidCallback? onDeleteTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final localTime = DateTime.parse(episode.occurredAtUtc).toLocal();
+    final dateFormatted = DateFormat.yMMMd(locale).format(localTime);
+    final timeFormatted = DateFormat.Hm(locale).format(localTime);
+
+    final Color intensityColor;
+    if (episode.intensity <= 3) {
       intensityColor = Colors.green;
-    } else if (entry.intensity <= 6) {
-      intensityColor = Colors.yellow;
-    } else if (entry.intensity <= 8) {
+    } else if (episode.intensity <= 6) {
+      intensityColor = Colors.amber.shade700;
+    } else if (episode.intensity <= 8) {
       intensityColor = Colors.orange;
     } else {
       intensityColor = Colors.red;
@@ -81,70 +108,89 @@ class HistorySection extends StatelessWidget {
 
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
+      elevation: 1,
       child: ListTile(
         title: Row(
           children: [
-            Text(dateFormat.format(date)),
+            Text(dateFormatted, style: const TextStyle(fontWeight: FontWeight.w600)),
             const SizedBox(width: 8),
             Text(
-              timeFormat.format(date),
-              style: const TextStyle(fontSize: 12, color: Colors.grey),
+              timeFormatted,
+              style: Theme.of(context).textTheme.bodySmall,
             ),
           ],
         ),
-        trailing: entry.intensity >= 7
-            ? IconButton(
-                icon: const Text('✨', style: TextStyle(fontSize: 20)),
-                onPressed: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) => const AiCoachModal(),
-                  );
-                },
-                tooltip: 'Get AI Advice',
-              )
-            : null,
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              icon: Icon(
+                Icons.auto_awesome,
+                color: episode.intensity >= 7
+                    ? AppTheme.accentIndigo
+                    : Colors.grey,
+              ),
+              onPressed: onCoachTap,
+              tooltip: l10n.getCoachAdviceTooltip,
+            ),
+            if (onEditTap != null)
+              IconButton(
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: onEditTap,
+                tooltip: l10n.actionEdit,
+              ),
+            if (onDeleteTap != null)
+              IconButton(
+                icon: const Icon(Icons.delete_outline, color: Colors.red),
+                onPressed: onDeleteTap,
+                tooltip: l10n.actionDelete,
+              ),
+          ],
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 4),
+            const SizedBox(height: 6),
             Row(
               children: [
                 Container(
-                  width: 60,
-                  height: 4,
+                  width: 64,
+                  height: 6,
                   decoration: BoxDecoration(
-                    color: Colors.grey[200],
-                    borderRadius: BorderRadius.circular(2),
+                    color: Colors.grey.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(3),
                   ),
                   child: FractionallySizedBox(
                     alignment: Alignment.centerLeft,
-                    widthFactor: entry.intensity / 10,
+                    widthFactor: episode.intensity / 10,
                     child: Container(
                       decoration: BoxDecoration(
                         color: intensityColor,
-                        borderRadius: BorderRadius.circular(2),
+                        borderRadius: BorderRadius.circular(3),
                       ),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text('${entry.intensity}/10'),
+                Text('${episode.intensity}/10'),
               ],
             ),
-            if (entry.notes != null && entry.notes!.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(entry.notes!),
+            if (episode.notes != null && episode.notes!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(episode.notes!),
             ],
-            if (entry.tags != null && entry.tags!.isNotEmpty) ...[
-              const SizedBox(height: 4),
+            if (episode.tags.isNotEmpty) ...[
+              const SizedBox(height: 6),
               Wrap(
                 spacing: 4,
-                children: entry.tags!.map((tag) {
+                runSpacing: 4,
+                children: episode.tags.map((tag) {
                   return Chip(
-                    label: Text(tag, style: const TextStyle(fontSize: 10)),
-                    backgroundColor: Colors.indigo[100],
-                    labelStyle: const TextStyle(color: Colors.indigo),
+                    label: Text(
+                      localizedTriggerLabel(l10n, tag),
+                      style: const TextStyle(fontSize: 11),
+                    ),
+                    visualDensity: VisualDensity.compact,
                     padding: EdgeInsets.zero,
                   );
                 }).toList(),

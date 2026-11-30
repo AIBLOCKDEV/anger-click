@@ -1,58 +1,86 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/app_theme.dart';
+
+enum IntensityTenAction { gotIt, openCoach, openZen }
 
 class IntensityTenModal extends StatelessWidget {
   const IntensityTenModal({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Whoa, level 10!',
-              style: TextStyle(
+            Text(
+              l10n.intensityTenTitle,
+              style: const TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: Color(0xFFF43F5E),
+                color: AppTheme.primaryRose,
               ),
             ),
             const SizedBox(height: 8),
-            const Text(
-              "Take a deep breath. Here's a meme to help you relax.",
+            Text(
+              l10n.intensityTenSubtitle,
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF1F2937)),
             ),
             const SizedBox(height: 16),
             ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(10),
               child: Image.asset(
                 'assets/images/cat.jpg',
-                height: 200,
+                height: 190,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   return Container(
-                    height: 200,
-                    color: Colors.grey[200],
-                    child: const Center(child: Text('Smile!')),
+                    height: 180,
+                    alignment: Alignment.center,
+                    color: AppTheme.softRose.withValues(alpha: 0.35),
+                    child: Text(l10n.intensityTenSmileFallback),
                   );
                 },
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pop(IntensityTenAction.openCoach),
+                    icon: const Icon(Icons.auto_awesome, size: 18),
+                    label: Text(l10n.intensityTenActionCoach),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () =>
+                        Navigator.of(context).pop(IntensityTenAction.openZen),
+                    icon: const Icon(Icons.eco, size: 18),
+                    label: Text(l10n.intensityTenActionZen),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => Navigator.pop(context),
+                onPressed: () =>
+                    Navigator.of(context).pop(IntensityTenAction.gotIt),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFF43F5E),
+                  backgroundColor: AppTheme.primaryRose,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                child: const Text('Got it'),
+                child: Text(l10n.intensityTenGotIt),
               ),
             ),
           ],

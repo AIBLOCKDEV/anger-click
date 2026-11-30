@@ -1,33 +1,56 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'l10n/app_localizations.dart';
 import 'screens/home_screen.dart';
-import 'services/data_manager.dart';
+import 'services/anger_click_controller.dart';
+import 'services/coach_service.dart';
+import 'services/export_service.dart';
+import 'services/local_database_repository.dart';
+import 'services/telemetry_sync_service.dart';
+import 'theme/app_theme.dart';
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await DataManager.instance.initialize();
-  runApp(const AngerClickApp());
+  final repository = await LocalDatabaseRepository.open();
+  final telemetrySync = TelemetrySyncService(repository: repository);
+  final exportService = ExportService(repository: repository);
+  final controller = AngerClickController(
+    repository: repository,
+    telemetrySync: telemetrySync,
+    coachService: const LocalPatternCoachService(),
+    exportService: exportService,
+  );
+  await controller.initialize();
+  runApp(AngerClickApp(controller: controller));
 }
 
 class AngerClickApp extends StatelessWidget {
-  const AngerClickApp({super.key});
+  const AngerClickApp({super.key, required this.controller});
+
+  final AngerClickController controller;
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Anger Click',
-      debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        primaryColor: const Color(0xFFF43F5E),
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFF43F5E),
-          primary: const Color(0xFFF43F5E),
-          secondary: const Color(0xFFFECDD3),
-        ),
-        scaffoldBackgroundColor: const Color(0xFFF9FAFB),
-        useMaterial3: true,
-      ),
-      home: const HomeScreen(),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        return MaterialApp(
+          onGenerateTitle: (ctx) => AppLocalizations.of(ctx)!.appTitle,
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
+          themeMode: controller.prefs.themeMode,
+          locale: controller.effectiveLocale,
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          home: HomeScreen(controller: controller),
+        );
+      },
     );
   }
 }
-

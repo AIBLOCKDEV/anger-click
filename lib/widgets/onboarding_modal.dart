@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../services/data_manager.dart';
+import '../l10n/app_localizations.dart';
+import '../theme/app_theme.dart';
 
 class OnboardingModal extends StatefulWidget {
   const OnboardingModal({super.key});
@@ -10,113 +11,111 @@ class OnboardingModal extends StatefulWidget {
 
 class _OnboardingModalState extends State<OnboardingModal> {
   int _currentStep = 0;
-  final List<Map<String, dynamic>> _steps = [
-    {
-      'icon': Icons.bolt,
-      'title': 'Log Your Episodes',
-      'description': 'Press the red button whenever you feel angry. Add notes and triggers to better understand your patterns.',
-    },
-    {
-      'icon': Icons.show_chart,
-      'title': 'Visualize Your Progress',
-      'description': 'See your trends on the charts and keep your streak of days under control to level up.',
-    },
-    {
-      'icon': Icons.eco,
-      'title': 'Use the Tools',
-      'description': 'Use "Zen Mode" to calm down with breathing exercises and the gratitude journal to focus on the positive.',
-    },
-  ];
+  bool _telemetryOptIn = false;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final steps = [
+      (Icons.bolt, l10n.onboardingStep1Title, l10n.onboardingStep1Desc),
+      (Icons.show_chart, l10n.onboardingStep2Title, l10n.onboardingStep2Desc),
+      (Icons.eco, l10n.onboardingStep3Title, l10n.onboardingStep3Desc),
+      (Icons.privacy_tip_outlined, l10n.onboardingStep4Title, l10n.onboardingStep4Desc),
+    ];
+
+    final current = steps[_currentStep];
+    final isLast = _currentStep == steps.length - 1;
+
     return AlertDialog(
       title: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text('Welcome to AngerClick!'),
+          Expanded(
+            child: Text(
+              l10n.onboardingWelcome,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+          ),
           TextButton(
-            onPressed: _finish,
-            child: const Text('Skip'),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.actionSkip),
           ),
         ],
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            _steps[_currentStep]['icon'] as IconData,
-            size: 64,
-            color: const Color(0xFFF43F5E),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            _steps[_currentStep]['title'] as String,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(current.$1, size: 60, color: AppTheme.primaryRose),
+            const SizedBox(height: 16),
+            Text(
+              current.$2,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            _steps[_currentStep]['description'] as String,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.grey),
-          ),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(
-              _steps.length,
-              (index) => Container(
-                width: 8,
-                height: 8,
-                margin: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: index == _currentStep
-                      ? const Color(0xFFF43F5E)
-                      : Colors.grey[300],
+            const SizedBox(height: 8),
+            Text(
+              current.$3,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            if (isLast) ...[
+              const SizedBox(height: 16),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  l10n.telemetryOptInSwitch,
+                  style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: Text(
+                  l10n.telemetryOptInSubtitle,
+                  style: const TextStyle(fontSize: 12),
+                ),
+                value: _telemetryOptIn,
+                onChanged: (val) => setState(() => _telemetryOptIn = val),
+              ),
+            ],
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(
+                steps.length,
+                (index) => Container(
+                  width: 8,
+                  height: 8,
+                  margin: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: index == _currentStep
+                        ? AppTheme.primaryRose
+                        : Colors.grey.withValues(alpha: 0.35),
+                  ),
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
       actions: [
         if (_currentStep > 0)
           TextButton(
-            onPressed: _prev,
-            child: const Text('Previous'),
+            onPressed: () => setState(() => _currentStep--),
+            child: Text(l10n.actionPrevious),
           ),
-        const Spacer(),
         ElevatedButton(
-          onPressed: _currentStep == _steps.length - 1 ? _finish : _next,
+          onPressed: () {
+            if (isLast) {
+              Navigator.of(context).pop(_telemetryOptIn);
+            } else {
+              setState(() => _currentStep++);
+            }
+          },
           style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFFF43F5E),
+            backgroundColor: AppTheme.primaryRose,
             foregroundColor: Colors.white,
           ),
-          child: Text(_currentStep == _steps.length - 1 ? 'Get Started' : 'Next'),
+          child: Text(isLast ? l10n.actionGetStarted : l10n.actionNext),
         ),
       ],
     );
   }
-
-  void _next() {
-    setState(() {
-      _currentStep++;
-    });
-  }
-
-  void _prev() {
-    setState(() {
-      _currentStep--;
-    });
-  }
-
-  void _finish() {
-    DataManager.instance.completeOnboarding();
-    Navigator.pop(context);
-  }
 }
-
