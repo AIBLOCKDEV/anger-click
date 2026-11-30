@@ -26,8 +26,7 @@ CREATE TABLE IF NOT EXISTS public.anonymous_events (
   app_platform TEXT NOT NULL CHECK (app_platform IN ('android', 'ios', 'macos', 'web', 'other')),
   app_version TEXT NOT NULL,
   locale_lang TEXT NOT NULL CHECK (locale_lang IN ('en', 'es', 'other')),
-  received_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now()),
-  CONSTRAINT uq_cohort_client_seq UNIQUE (cohort_id, client_seq)
+  received_at TIMESTAMPTZ NOT NULL DEFAULT timezone('utc', now())
 );
 
 CREATE INDEX IF NOT EXISTS idx_anonymous_events_cohort_seq
