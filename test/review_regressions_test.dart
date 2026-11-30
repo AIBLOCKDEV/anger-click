@@ -20,11 +20,21 @@ import 'package:anger_click/widgets/zen_modal.dart';
 void main() {
   sqfliteFfiInit();
 
-  test('Critical #1: Android res files required by AndroidManifest exist', () {
+  test('Critical #1: Android res files and real iOS/image assets exist', () {
     expect(File('android/app/src/main/res/values/styles.xml').existsSync(), isTrue);
     expect(File('android/app/src/main/res/values-night/styles.xml').existsSync(), isTrue);
     expect(File('android/app/src/main/res/drawable/launch_background.xml').existsSync(), isTrue);
     expect(File('android/app/src/main/res/mipmap-hdpi/ic_launcher.png').existsSync(), isTrue);
+
+    final catBytes = File('assets/images/cat.jpg').readAsBytesSync();
+    expect(catBytes.length, greaterThan(1000));
+    expect(catBytes[0], 0xFF);
+    expect(catBytes[1], 0xD8);
+    expect(
+      File('ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png')
+          .existsSync(),
+      isTrue,
+    );
   });
 
   test('Critical #2: requestCloudCohortDeletion clears pending episodes and preserves delete_cohort past 10 failures', () async {

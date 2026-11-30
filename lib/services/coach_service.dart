@@ -92,11 +92,12 @@ class LocalPatternCoachService implements CoachService {
 
     final trendNote = _buildTrendNote(recentAvg, previousAvg, isEs);
     final zenCount = context.recentZenSessions.length;
+    final localizedTopTrigger = _localizeTrigger(topTrigger, isEs);
 
     final summaryText = isEs
-        ? 'Detonante principal: $topTrigger. Franja de mayor riesgo: $peakWindow. '
+        ? 'Detonante principal: $localizedTopTrigger. Franja de mayor riesgo: $peakWindow. '
             'Intensidad media reciente: ${recentAvg.toStringAsFixed(1)}/10$trendNote'
-        : 'Top trigger: $topTrigger. Peak risk window: $peakWindow. '
+        : 'Top trigger: $localizedTopTrigger. Peak risk window: $peakWindow. '
             'Recent average intensity: ${recentAvg.toStringAsFixed(1)}/10$trendNote';
 
     return PatternInsight(
@@ -170,6 +171,33 @@ class LocalPatternCoachService implements CoachService {
         : 'Low-intensity awareness check-in';
   }
 
+  String _localizeTrigger(String code, bool isEs) {
+    if (isEs) {
+      return switch (code) {
+        'work' => 'Trabajo',
+        'family' => 'Familia',
+        'traffic' => 'Tráfico',
+        'money' => 'Dinero',
+        'health' => 'Salud',
+        'sleep' => 'Sueño',
+        'social' => 'Social',
+        'other' => 'Otro',
+        _ => code,
+      };
+    }
+    return switch (code) {
+      'work' => 'Work',
+      'family' => 'Family',
+      'traffic' => 'Traffic',
+      'money' => 'Money',
+      'health' => 'Health',
+      'sleep' => 'Sleep',
+      'social' => 'Social',
+      'other' => 'Other',
+      _ => code,
+    };
+  }
+
   String _buildPatternObservation({
     required RageEpisode episode,
     required String topTrigger,
@@ -177,13 +205,16 @@ class LocalPatternCoachService implements CoachService {
     required int recentCount,
     required bool isEs,
   }) {
-    final epTriggers = episode.tags.isEmpty ? topTrigger : episode.tags.join(', ');
+    final localizedTop = _localizeTrigger(topTrigger, isEs);
+    final epTriggers = episode.tags.isEmpty
+        ? localizedTop
+        : episode.tags.map((t) => _localizeTrigger(t, isEs)).join(', ');
     if (isEs) {
       return 'Tus últimos $recentCount registros muestran mayor frecuencia en la franja $peakWindow, '
-          'con "$topTrigger" como detonante recurrente (este episodio: $epTriggers).';
+          'con "$localizedTop" como detonante recurrente (este episodio: $epTriggers).';
     }
     return 'Across your last $recentCount records, spikes cluster around $peakWindow '
-        'with "$topTrigger" appearing most often (this episode: $epTriggers).';
+        'with "$localizedTop" appearing most often (this episode: $epTriggers).';
   }
 
   String _buildImmediateAction({

@@ -52,11 +52,12 @@ void main() {
 
       final adviceEs = await coach.adviseForEpisode(target, context, languageCode: 'es');
       expect(adviceEs.recommendedZenPattern, ZenBreathingPattern.deep478);
-      expect(adviceEs.patternObservation.toLowerCase(), contains('work'));
+      expect(adviceEs.patternObservation.toLowerCase(), contains('trabajo'));
       expect(adviceEs.patternObservation, contains('17:00'));
 
       final adviceEn = await coach.adviseForEpisode(target, context, languageCode: 'en');
       expect(adviceEn.recommendedZenPattern, ZenBreathingPattern.deep478);
+      expect(adviceEn.patternObservation, contains('Work'));
       expect(adviceEn.headline, isNotEmpty);
       expect(adviceEn.immediateAction, isNotEmpty);
     });

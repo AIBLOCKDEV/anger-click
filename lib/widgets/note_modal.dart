@@ -88,6 +88,10 @@ class _NoteModalState extends State<NoteModal> {
       ..._availableCustomTriggers,
     ];
     final isEdit = widget.initialEpisode != null;
+    final viewInsetsBottom = MediaQuery.of(context).viewInsets.bottom;
+    final viewPaddingBottom = MediaQuery.of(context).viewPadding.bottom;
+    final bottomPadding =
+        (viewInsetsBottom > 0 ? viewInsetsBottom : viewPaddingBottom) + 16;
 
     return Container(
       decoration: BoxDecoration(
@@ -95,7 +99,7 @@ class _NoteModalState extends State<NoteModal> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
       ),
       padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+        bottom: bottomPadding,
         left: 16,
         right: 16,
         top: 16,
