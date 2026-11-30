@@ -19,6 +19,7 @@ migrate_working_dir/
 **/android/.gradle/
 **/android/local.properties
 **/android/key.properties
+**/GeneratedPluginRegistrant.java
 **/*.jks
 **/*.keystore
 

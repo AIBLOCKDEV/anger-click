@@ -1,3 +1,5 @@
+import '../utils/date_keys.dart';
+
 enum ZenBreathingPattern {
   box4444(code: 'box_4444', inhaleSec: 4, holdSec: 4, exhaleSec: 4, restHoldSec: 4),
   calm446(code: 'calm_446', inhaleSec: 4, holdSec: 4, exhaleSec: 6, restHoldSec: 0),
@@ -81,6 +83,14 @@ class ZenSession {
       };
 
   factory ZenSession.fromJson(Map<String, dynamic> json) {
+    final startedAtUtc = json['started_at_utc'] as String;
+    if (DateTime.tryParse(startedAtUtc) == null) {
+      throw const FormatException('Invalid Zen started_at_utc');
+    }
+    final localDate = json['local_date'] as String;
+    if (DateKeys.parseIsoDate(localDate) == null) {
+      throw const FormatException('Invalid Zen local_date');
+    }
     final duration = json['duration_seconds'] as int;
     final cycles = json['completed_cycles'] as int;
     if (duration < 0 || cycles < 0) {
@@ -88,8 +98,8 @@ class ZenSession {
     }
     return ZenSession(
       id: json['id'] as String,
-      startedAtUtc: json['started_at_utc'] as String,
-      localDate: json['local_date'] as String,
+      startedAtUtc: startedAtUtc,
+      localDate: localDate,
       pattern: ZenBreathingPattern.fromCode(json['pattern_code'] as String),
       durationSeconds: duration,
       completedCycles: cycles,

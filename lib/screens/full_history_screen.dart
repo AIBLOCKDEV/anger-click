@@ -92,10 +92,21 @@ class _FullHistoryScreenState extends State<FullHistoryScreen> {
       ),
     );
     if (pattern != null && mounted) {
-      await showDialog<ZenSessionResult>(
+      final result = await showDialog<ZenSessionResult>(
         context: context,
+        barrierColor: const Color(0xFF0F172A).withValues(alpha: 0.85),
         builder: (_) => ZenModal(initialPattern: pattern),
       );
+      if (result != null &&
+          mounted &&
+          (result.completedCycles > 0 || result.durationSeconds >= 10)) {
+        await widget.controller.recordZenSession(
+          pattern: result.pattern,
+          durationSeconds: result.durationSeconds,
+          completedCycles: result.completedCycles,
+          linkedEpisodeId: episode.id,
+        );
+      }
     }
   }
 

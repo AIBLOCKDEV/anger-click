@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui';
 import 'package:file_selector/file_selector.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -62,7 +63,10 @@ class ExportService {
     final dir = await getTemporaryDirectory();
     final file = File(p.join(dir.path, fileName));
     await file.writeAsString(content, flush: true);
-    await Share.shareXFiles([XFile(file.path, mimeType: mimeType)]);
+    await Share.shareXFiles(
+      [XFile(file.path, mimeType: mimeType)],
+      sharePositionOrigin: const Rect.fromLTWH(0, 0, 100, 100),
+    );
     return true;
   }
 

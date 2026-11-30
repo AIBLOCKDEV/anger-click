@@ -57,7 +57,7 @@ DECLARE
   v_locale TEXT;
   v_platform TEXT;
 BEGIN
-  IF jsonb_typeof(p_events) <> 'array' THEN
+  IF p_events IS NULL OR jsonb_typeof(p_events) <> 'array' THEN
     RAISE EXCEPTION 'p_events must be a JSON array';
   END IF;
 

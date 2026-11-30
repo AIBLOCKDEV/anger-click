@@ -25,10 +25,14 @@ class DateKeys {
     return candidate;
   }
 
+  /// Adds [days] calendar days in local time without 24-hour DST drift.
+  static DateTime addDays(DateTime local, int days) {
+    return DateTime(local.year, local.month, local.day + days);
+  }
+
   /// Returns Monday 00:00 of the ISO week containing [local].
   static DateTime isoWeekStart(DateTime local) {
-    final dateOnly = DateTime(local.year, local.month, local.day);
-    return dateOnly.subtract(Duration(days: dateOnly.weekday - DateTime.monday));
+    return addDays(local, -(local.weekday - DateTime.monday));
   }
 
   /// Parses legacy `DD/MM/YYYY` strings into `YYYY-MM-DD`, returning null if invalid.

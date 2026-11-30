@@ -1,4 +1,5 @@
 import 'dart:convert';
+import '../utils/date_keys.dart';
 
 /// Canonical trigger codes and strict PII sanitization mapping for telemetry.
 class TriggerCatalog {
@@ -163,6 +164,14 @@ class RageEpisode {
   }
 
   factory RageEpisode.fromJson(Map<String, dynamic> json) {
+    final occurredAtUtc = json['occurred_at_utc'] as String;
+    if (DateTime.tryParse(occurredAtUtc) == null) {
+      throw const FormatException('Invalid occurred_at_utc timestamp');
+    }
+    final localDate = json['local_date'] as String;
+    if (DateKeys.parseIsoDate(localDate) == null) {
+      throw const FormatException('Invalid local_date');
+    }
     final intensity = json['intensity'] as int;
     if (intensity < 1 || intensity > 10) {
       throw const FormatException('Episode intensity out of range (1..10)');
@@ -175,16 +184,22 @@ class RageEpisode {
     if (dayOfWeek < 1 || dayOfWeek > 7) {
       throw const FormatException('Episode day_of_week out of range');
     }
+    final rawTags = json['tags'];
+    final tags = rawTags == null
+        ? const <String>[]
+        : (rawTags as List)
+            .map((e) => e is String ? e : throw const FormatException('Invalid tag'))
+            .toList();
     return RageEpisode(
       id: json['id'] as String,
-      occurredAtUtc: json['occurred_at_utc'] as String,
-      localDate: json['local_date'] as String,
+      occurredAtUtc: occurredAtUtc,
+      localDate: localDate,
       localHour: localHour,
       dayOfWeek: dayOfWeek,
       utcOffsetMinutes: json['utc_offset_minutes'] as int,
       intensity: intensity,
       notes: json['notes'] as String?,
-      tags: List.unmodifiable((json['tags'] as List? ?? const []).cast<String>()),
+      tags: List.unmodifiable(tags),
     );
   }
 }

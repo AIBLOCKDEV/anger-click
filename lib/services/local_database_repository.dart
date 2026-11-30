@@ -359,9 +359,8 @@ class LocalDatabaseRepository {
         await _setSettingTxn(txn, 'level', effectiveLevel.toString());
 
         final streaks = decoded['streaks'];
-        final todayLocal = DateTime(now.year, now.month, now.day);
         final yesterdayIso = DateKeys.toIsoDate(
-          todayLocal.subtract(const Duration(days: 1)),
+          DateKeys.addDays(now, -1),
         );
         var currentStreak = 0;
         var longestStreak = 0;
@@ -453,6 +452,7 @@ class LocalDatabaseRepository {
       await txn.update(
         'episodes',
         updated.copyWith(
+          intensity: updated.intensity.clamp(1, 10),
           tags: List.unmodifiable(TriggerCatalog.normalizeTags(updated.tags)),
         ).toDbMap(),
         where: 'id = ?',
@@ -529,8 +529,7 @@ class LocalDatabaseRepository {
   // ---------------------------------------------------------------------------
 
   Future<void> evaluateClosedDaysUpToYesterday() async {
-    final currentLocal = DateTime(now.year, now.month, now.day);
-    final yesterday = currentLocal.subtract(const Duration(days: 1));
+    final yesterday = DateKeys.addDays(now, -1);
     final yesterdayIso = DateKeys.toIsoDate(yesterday);
 
     await _db.transaction((txn) async {
@@ -548,7 +547,7 @@ class LocalDatabaseRepository {
       final goalRaw = await _getSettingTxn(txn, 'daily_goal');
       final dailyGoal = (int.tryParse(goalRaw ?? '3') ?? 3).clamp(1, 20);
 
-      var cursor = lastEvalDate.add(const Duration(days: 1));
+      var cursor = DateKeys.addDays(lastEvalDate, 1);
       while (!cursor.isAfter(yesterday)) {
         final iso = DateKeys.toIsoDate(cursor);
         final countResult = await txn.rawQuery(
@@ -562,7 +561,7 @@ class LocalDatabaseRepository {
           eval,
           conflictAlgorithm: ConflictAlgorithm.ignore,
         );
-        cursor = cursor.add(const Duration(days: 1));
+        cursor = DateKeys.addDays(cursor, 1);
       }
 
       await _setSettingTxn(txn, 'last_streak_eval_date', yesterdayIso);
@@ -739,7 +738,7 @@ class LocalDatabaseRepository {
     final current = now;
     final todayIso = DateKeys.toIsoDate(current);
     final weekStart = DateKeys.isoWeekStart(current);
-    final weekEnd = weekStart.add(const Duration(days: 6));
+    final weekEnd = DateKeys.addDays(weekStart, 6);
     final weekStartIso = DateKeys.toIsoDate(weekStart);
     final weekEndIso = DateKeys.toIsoDate(weekEnd);
     final monthPrefix = '${current.year.toString().padLeft(4, '0')}-${current.month.toString().padLeft(2, '0')}';
@@ -764,7 +763,7 @@ class LocalDatabaseRepository {
       thisWeekCount += cnt;
     }
     final isoWeekDailyCounts = List<int>.generate(7, (i) {
-      final dateIso = DateKeys.toIsoDate(weekStart.add(Duration(days: i)));
+      final dateIso = DateKeys.toIsoDate(DateKeys.addDays(weekStart, i));
       return weekMap[dateIso] ?? 0;
     });
 
@@ -801,10 +800,7 @@ class LocalDatabaseRepository {
     }
 
     // Last 7 days ending today
-    final sevenDaysAgoIso = DateKeys.toIsoDate(
-      DateTime(current.year, current.month, current.day)
-          .subtract(const Duration(days: 6)),
-    );
+    final sevenDaysAgoIso = DateKeys.toIsoDate(DateKeys.addDays(current, -6));
     final last7Rows = await _db.rawQuery(
       'SELECT local_date, COUNT(*) AS cnt FROM episodes WHERE local_date >= ? AND local_date <= ? GROUP BY local_date',
       [sevenDaysAgoIso, todayIso],
@@ -814,8 +810,7 @@ class LocalDatabaseRepository {
         row['local_date'] as String: (row['cnt'] as int?) ?? 0,
     };
     final last7DaysCounts = List<DailyCountPoint>.generate(7, (i) {
-      final d = DateTime(current.year, current.month, current.day)
-          .subtract(Duration(days: 6 - i));
+      final d = DateKeys.addDays(current, -(6 - i));
       final iso = DateKeys.toIsoDate(d);
       return DailyCountPoint(
         localDate: iso,
@@ -918,7 +913,7 @@ class LocalDatabaseRepository {
       }
       await txn.delete(
         'telemetry_outbox',
-        where: 'attempts >= ?',
+        where: "attempts >= ? AND event_type != 'delete_cohort'",
         whereArgs: [maxAttempts],
       );
     });
@@ -941,6 +936,8 @@ class LocalDatabaseRepository {
     'xp',
     'legacy_xp_baseline',
     'legacy_level_floor',
+    'legacy_streak_baseline',
+    'legacy_longest_streak_baseline',
     'level',
     'current_streak',
     'longest_streak',
@@ -1016,13 +1013,27 @@ class LocalDatabaseRepository {
         .toList();
 
     final evaluations = <Map<String, Object?>>[];
+    String? maxEvalDate;
     for (final item in rawEvals) {
       final map = Map<String, dynamic>.from(item as Map);
+      final localDate = map['local_date'] as String;
+      if (DateKeys.parseIsoDate(localDate) == null) {
+        throw const FormatException('Invalid daily_evaluation local_date');
+      }
+      final goalUsed = (map['goal_used'] as num).toInt();
+      final episodeCount = (map['episode_count'] as num).toInt();
+      final xpAwarded = (map['xp_awarded'] as num).toInt();
+      if (goalUsed < 1 || episodeCount < 0 || xpAwarded < 0) {
+        throw const FormatException('Invalid daily_evaluation numeric bounds');
+      }
+      if (maxEvalDate == null || localDate.compareTo(maxEvalDate) > 0) {
+        maxEvalDate = localDate;
+      }
       evaluations.add({
-        'local_date': map['local_date'] as String,
-        'goal_used': (map['goal_used'] as num).toInt().clamp(1, 20),
-        'episode_count': (map['episode_count'] as num).toInt(),
-        'xp_awarded': (map['xp_awarded'] as num).toInt(),
+        'local_date': localDate,
+        'goal_used': goalUsed.clamp(1, 20),
+        'episode_count': episodeCount,
+        'xp_awarded': xpAwarded,
         'met_goal': (map['met_goal'] as num).toInt() == 1 ? 1 : 0,
       });
     }
@@ -1060,14 +1071,18 @@ class LocalDatabaseRepository {
       for (final entry in settingsToRestore.entries) {
         await _setSettingTxn(txn, entry.key, entry.value);
       }
+      if (maxEvalDate != null && !settingsToRestore.containsKey('last_streak_eval_date')) {
+        await _setSettingTxn(txn, 'last_streak_eval_date', maxEvalDate);
+      }
+      if (evaluations.isNotEmpty) {
+        await _recomputeXpAndStreaksTxn(txn);
+      }
       await _setSettingTxn(txn, 'legacy_migrated', 'true');
     });
   }
 
   Future<void> resetAll({bool preserveTelemetrySettings = true}) async {
-    final yesterdayIso = DateKeys.toIsoDate(
-      DateTime(now.year, now.month, now.day).subtract(const Duration(days: 1)),
-    );
+    final yesterdayIso = DateKeys.toIsoDate(DateKeys.addDays(now, -1));
     await _db.transaction((txn) async {
       await txn.delete('episodes');
       await txn.delete('gratitude_entries');
@@ -1087,6 +1102,8 @@ class LocalDatabaseRepository {
       await _setSettingTxn(txn, 'xp', '0');
       await _setSettingTxn(txn, 'legacy_xp_baseline', '0');
       await _setSettingTxn(txn, 'legacy_level_floor', '1');
+      await _setSettingTxn(txn, 'legacy_streak_baseline', '0');
+      await _setSettingTxn(txn, 'legacy_longest_streak_baseline', '0');
       await _setSettingTxn(txn, 'level', '1');
       await _setSettingTxn(txn, 'current_streak', '0');
       await _setSettingTxn(txn, 'longest_streak', '0');

@@ -33,6 +33,7 @@ class TelemetrySyncService {
   final String _supabaseAnonKey;
   final String _appPlatform;
   final String appVersion;
+  Future<void>? _activeFlush;
 
   bool get isConfigured =>
       _supabaseUrl.isNotEmpty && _supabaseAnonKey.isNotEmpty;
@@ -84,6 +85,7 @@ class TelemetrySyncService {
   }
 
   Future<void> requestCloudCohortDeletion() async {
+    await _repository.clearPendingTelemetryEvents();
     final cohortId = await _repository.getSetting('anonymous_cohort_id');
     if (cohortId != null && cohortId.isNotEmpty) {
       await _repository.enqueueOutbox(
@@ -216,66 +218,87 @@ class TelemetrySyncService {
     );
   }
 
-  Future<void> flushOutbox() async {
+  Future<void> flushOutbox() {
+    if (_activeFlush != null) return _activeFlush!;
+    final future = _runFlushLoop().whenComplete(() {
+      _activeFlush = null;
+    });
+    _activeFlush = future;
+    return future;
+  }
+
+  Future<void> _runFlushLoop() async {
     if (!isConfigured) return;
 
-    final pending = await _repository.listPendingOutbox(limit: 50);
-    if (pending.isEmpty) return;
+    for (var batch = 0; batch < 5; batch++) {
+      final pending = await _repository.listPendingOutbox(limit: 50);
+      if (pending.isEmpty) return;
 
-    final deletions =
-        pending.where((e) => e.eventType == 'delete_cohort').toList();
-    final events =
-        pending.where((e) => e.eventType != 'delete_cohort').toList();
+      final deletions =
+          pending.where((e) => e.eventType == 'delete_cohort').toList();
+      final events =
+          pending.where((e) => e.eventType != 'delete_cohort').toList();
 
-    for (final del in deletions) {
-      try {
-        final response = await _httpClient.post(
-          Uri.parse('$_supabaseUrl/rest/v1/rpc/delete_cohort_events'),
-          headers: _headers(),
-          body: del.payloadJson,
-        );
-        if (response.statusCode >= 200 && response.statusCode < 300) {
-          await _repository.deleteOutboxItems([del.clientEventId]);
-        } else {
+      var anyFailure = false;
+
+      for (final del in deletions) {
+        try {
+          final response = await _httpClient.post(
+            Uri.parse('$_supabaseUrl/rest/v1/rpc/delete_cohort_events'),
+            headers: _headers(),
+            body: del.payloadJson,
+          );
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            await _repository.deleteOutboxItems([del.clientEventId]);
+          } else {
+            anyFailure = true;
+            await _repository.markOutboxAttemptFailed(
+              [del.clientEventId],
+              'HTTP ${response.statusCode}',
+            );
+          }
+        } catch (e) {
+          anyFailure = true;
           await _repository.markOutboxAttemptFailed(
             [del.clientEventId],
-            'HTTP ${response.statusCode}',
+            e.toString(),
           );
         }
-      } catch (e) {
-        await _repository.markOutboxAttemptFailed(
-          [del.clientEventId],
-          e.toString(),
-        );
       }
-    }
 
-    if (events.isEmpty) return;
+      if (events.isNotEmpty) {
+        final payloads = events
+            .map((row) => jsonDecode(row.payloadJson) as Map<String, dynamic>)
+            .toList()
+          ..sort(
+            (a, b) => (a['client_seq'] as int).compareTo(b['client_seq'] as int),
+          );
+        final ids = events.map((e) => e.clientEventId).toList();
 
-    final payloads = events
-        .map((row) => jsonDecode(row.payloadJson) as Map<String, dynamic>)
-        .toList()
-      ..sort(
-        (a, b) => (a['client_seq'] as int).compareTo(b['client_seq'] as int),
-      );
-    final ids = events.map((e) => e.clientEventId).toList();
-
-    try {
-      final response = await _httpClient.post(
-        Uri.parse('$_supabaseUrl/rest/v1/rpc/ingest_anonymous_events'),
-        headers: _headers(),
-        body: jsonEncode({'p_events': payloads}),
-      );
-      if (response.statusCode >= 200 && response.statusCode < 300) {
-        await _repository.deleteOutboxItems(ids);
-      } else {
-        await _repository.markOutboxAttemptFailed(
-          ids,
-          'HTTP ${response.statusCode}',
-        );
+        try {
+          final response = await _httpClient.post(
+            Uri.parse('$_supabaseUrl/rest/v1/rpc/ingest_anonymous_events'),
+            headers: _headers(),
+            body: jsonEncode({'p_events': payloads}),
+          );
+          if (response.statusCode >= 200 && response.statusCode < 300) {
+            await _repository.deleteOutboxItems(ids);
+          } else {
+            anyFailure = true;
+            await _repository.markOutboxAttemptFailed(
+              ids,
+              'HTTP ${response.statusCode}',
+            );
+          }
+        } catch (e) {
+          anyFailure = true;
+          await _repository.markOutboxAttemptFailed(ids, e.toString());
+        }
       }
-    } catch (e) {
-      await _repository.markOutboxAttemptFailed(ids, e.toString());
+
+      if (anyFailure || pending.length < 50) {
+        return;
+      }
     }
   }
 

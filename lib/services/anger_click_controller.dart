@@ -110,9 +110,7 @@ class AngerClickController extends ChangeNotifier {
     _zenSessions = await _repository.listZenSessions(limit: 50);
 
     final todayIso = DateKeys.toIsoDate(now);
-    final yesterdayIso = DateKeys.toIsoDate(
-      DateTime(now.year, now.month, now.day).subtract(const Duration(days: 1)),
-    );
+    final yesterdayIso = DateKeys.toIsoDate(DateKeys.addDays(now, -1));
     _todayGratitude = await _repository.getGratitudeForDate(todayIso);
     _yesterdayGratitude = await _repository.getGratitudeForDate(yesterdayIso);
     _pastGratitude = await _repository.listPastGratitudeEntries(limit: 30);
@@ -128,7 +126,7 @@ class AngerClickController extends ChangeNotifier {
       ),
       languageCode: _effectiveLanguageCode,
     );
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> _refreshOutboxCount() async {

@@ -109,48 +109,69 @@ class EpisodeTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       elevation: 1,
-      child: ListTile(
-        title: Row(
-          children: [
-            Text(dateFormatted, style: const TextStyle(fontWeight: FontWeight.w600)),
-            const SizedBox(width: 8),
-            Text(
-              timeFormatted,
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-          ],
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            IconButton(
-              icon: Icon(
-                Icons.auto_awesome,
-                color: episode.intensity >= 7
-                    ? AppTheme.accentIndigo
-                    : Colors.grey,
-              ),
-              onPressed: onCoachTap,
-              tooltip: l10n.getCoachAdviceTooltip,
-            ),
-            if (onEditTap != null)
-              IconButton(
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: onEditTap,
-                tooltip: l10n.actionEdit,
-              ),
-            if (onDeleteTap != null)
-              IconButton(
-                icon: const Icon(Icons.delete_outline, color: Colors.red),
-                onPressed: onDeleteTap,
-                tooltip: l10n.actionDelete,
-              ),
-          ],
-        ),
-        subtitle: Column(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const SizedBox(height: 6),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        dateFormatted,
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        timeFormatted,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    Icons.auto_awesome,
+                    size: 20,
+                    color: episode.intensity >= 7
+                        ? AppTheme.accentIndigo
+                        : Colors.grey,
+                  ),
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(),
+                  onPressed: onCoachTap,
+                  tooltip: l10n.getCoachAdviceTooltip,
+                ),
+                if (onEditTap != null)
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 20),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(),
+                    onPressed: onEditTap,
+                    tooltip: l10n.actionEdit,
+                  ),
+                if (onDeleteTap != null)
+                  IconButton(
+                    icon: const Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red,
+                    ),
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(),
+                    onPressed: onDeleteTap,
+                    tooltip: l10n.actionDelete,
+                  ),
+              ],
+            ),
+            const SizedBox(height: 8),
             Row(
               children: [
                 Container(

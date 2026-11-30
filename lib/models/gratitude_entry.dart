@@ -1,3 +1,5 @@
+import '../utils/date_keys.dart';
+
 class GratitudeEntry {
   final String id;
   final String localDate;
@@ -37,11 +39,19 @@ class GratitudeEntry {
       };
 
   factory GratitudeEntry.fromJson(Map<String, dynamic> json) {
+    final localDate = json['local_date'] as String;
+    if (DateKeys.parseIsoDate(localDate) == null) {
+      throw const FormatException('Invalid gratitude local_date');
+    }
+    final updatedAtUtc = json['updated_at_utc'] as String;
+    if (DateTime.tryParse(updatedAtUtc) == null) {
+      throw const FormatException('Invalid gratitude updated_at_utc');
+    }
     return GratitudeEntry(
       id: json['id'] as String,
-      localDate: json['local_date'] as String,
+      localDate: localDate,
       text: json['text'] as String,
-      updatedAtUtc: json['updated_at_utc'] as String,
+      updatedAtUtc: updatedAtUtc,
     );
   }
 }
