@@ -33,6 +33,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   bool _initialPromptChecked = false;
+  int _gratitudeResetVersion = 0;
 
   @override
   void initState() {
@@ -80,7 +81,12 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     }
   }
 
+  void _dismissKeyboard() {
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   Future<void> _handleRageTap() async {
+    _dismissKeyboard();
     if (widget.controller.isProtectiveCooldownActive) {
       final action = await showDialog<CooldownAction>(
         context: context,
@@ -155,6 +161,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     ZenBreathingPattern initialPattern = ZenBreathingPattern.calm446,
     String? linkedEpisodeId,
   }) async {
+    _dismissKeyboard();
     final result = await showDialog<ZenSessionResult>(
       context: context,
       barrierColor: const Color(0xFF0F172A).withValues(alpha: 0.85),
@@ -173,6 +180,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openCoachModal(RageEpisode episode) async {
+    _dismissKeyboard();
     final recommendedPattern = await showDialog<ZenBreathingPattern>(
       context: context,
       builder: (_) => AiCoachModal(
@@ -189,6 +197,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _openResetDialog() async {
+    _dismissKeyboard();
     final decision = await showDialog<ResetDecision>(
       context: context,
       builder: (_) => ResetModal(
@@ -198,7 +207,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     if (decision == null || !decision.confirmed || !mounted) return;
 
     await widget.controller.resetAll(deleteCloudData: decision.deleteCloudData);
+    _dismissKeyboard();
     if (!mounted) return;
+    setState(() => _gratitudeResetVersion++);
     final l10n = AppLocalizations.of(context)!;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(l10n.resetCompletedSnack)),
@@ -206,6 +217,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _handleExportCsv() async {
+    _dismissKeyboard();
     final l10n = AppLocalizations.of(context)!;
     try {
       final ok = await widget.controller.exportCsv();
@@ -224,6 +236,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openFullHistory() {
+    _dismissKeyboard();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => FullHistoryScreen(controller: widget.controller),
@@ -232,6 +245,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   }
 
   void _openSettings() {
+    _dismissKeyboard();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SettingsScreen(controller: widget.controller),
@@ -250,30 +264,36 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         final insight = widget.controller.activeInsight;
 
         return Scaffold(
-          body: SafeArea(
-            child: RefreshIndicator(
-              onRefresh: widget.controller.refreshState,
-              child: SingleChildScrollView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildHeader(context, l10n),
-                    const SizedBox(height: 20),
-                    if (insight != null) ...[
-                      PatternInsightCard(
-                        insight: insight,
-                        onDismiss: widget.controller.dismissPeriodicInsight,
-                      ),
-                      const SizedBox(height: 16),
+          body: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: _dismissKeyboard,
+            child: SafeArea(
+              child: RefreshIndicator(
+                onRefresh: widget.controller.refreshState,
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildHeader(context, l10n),
+                      const SizedBox(height: 20),
+                      if (insight != null) ...[
+                        PatternInsightCard(
+                          insight: insight,
+                          onDismiss: widget.controller.dismissPeriodicInsight,
+                        ),
+                        const SizedBox(height: 16),
+                      ],
+                      _buildDashboard(stats, prefs.dailyGoal),
+                      const SizedBox(height: 20),
+                      ChartsSection(stats: stats),
+                      const SizedBox(height: 20),
+                      _buildHistoryAndGratitude(),
                     ],
-                    _buildDashboard(stats, prefs.dailyGoal),
-                    const SizedBox(height: 20),
-                    ChartsSection(stats: stats),
-                    const SizedBox(height: 20),
-                    _buildHistoryAndGratitude(),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -401,6 +421,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       yesterdayEntry: widget.controller.yesterdayGratitude,
       pastEntries: widget.controller.pastGratitude,
       onSave: widget.controller.saveTodayGratitude,
+      resetVersion: _gratitudeResetVersion,
     );
 
     return LayoutBuilder(

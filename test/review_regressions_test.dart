@@ -15,6 +15,8 @@ import 'package:anger_click/services/local_database_repository.dart';
 import 'package:anger_click/services/telemetry_sync_service.dart';
 import 'package:anger_click/utils/date_keys.dart';
 import 'package:anger_click/widgets/ai_coach_modal.dart';
+import 'package:anger_click/widgets/gratitude_card.dart';
+import 'package:anger_click/widgets/note_modal.dart';
 import 'package:anger_click/widgets/zen_modal.dart';
 
 void main() {
@@ -274,6 +276,239 @@ void main() {
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(controller.zenSessions, hasLength(1));
+
+    await controller.disposeResources();
+  });
+
+  Future<AngerClickController> buildReadyController() async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final db = await databaseFactoryFfiNoIsolate.openDatabase(
+      inMemoryDatabasePath,
+      options: OpenDatabaseOptions(
+        version: 1,
+        singleInstance: false,
+        onCreate: LocalDatabaseRepository.onCreateSchema,
+      ),
+    );
+    final repo = LocalDatabaseRepository.withDatabase(
+      db,
+      nowProvider: () => DateTime(2026, 11, 29, 15, 0),
+    );
+    final controller = AngerClickController(
+      repository: repo,
+      telemetrySync: TelemetrySyncService(
+        repository: repo,
+        httpClient: MockClient((_) async => http.Response('1', 200)),
+        supabaseUrl: '',
+        supabaseAnonKey: '',
+      ),
+      coachService: const LocalPatternCoachService(),
+      exportService: ExportService(
+        repository: repo,
+        shareFileCallback: ({
+          required String fileName,
+          required String content,
+          required String mimeType,
+        }) async =>
+            true,
+        pickBackupFileCallback: () async => null,
+      ),
+      legacyPrefsProvider: () async => prefs,
+    );
+    await controller.initialize();
+    await controller.completeOnboarding(telemetryOptIn: false);
+    return controller;
+  }
+
+  testWidgets('Keyboard A: GratitudeCard unfocuses on outside tap and Save',
+      timeout: const Timeout(Duration(seconds: 15)), (tester) async {
+    final controller = await buildReadyController();
+    await tester.pumpWidget(AngerClickApp(controller: controller));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final gratitudeFieldFinder = find.descendant(
+      of: find.byType(GratitudeCard),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(gratitudeFieldFinder);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    await tester.tap(gratitudeFieldFinder);
+    await tester.pump();
+    await tester.enterText(gratitudeFieldFinder, 'Sunny day');
+    await tester.pump();
+
+    var editable = tester.widget<EditableText>(find.descendant(
+      of: gratitudeFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isTrue);
+
+    // Tap outside on header text -> must dismiss focus
+    final titleFinder = find.text('Anger Click');
+    await tester.ensureVisible(titleFinder);
+    await tester.pump();
+    await tester.tap(titleFinder);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    editable = tester.widget<EditableText>(find.descendant(
+      of: gratitudeFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isFalse);
+
+    // Re-focus, edit, and tap Save -> must unfocus after saving
+    await tester.ensureVisible(gratitudeFieldFinder);
+    await tester.tap(gratitudeFieldFinder);
+    await tester.pump();
+    await tester.enterText(gratitudeFieldFinder, 'Walked outside');
+    await tester.pump();
+
+    final saveBtn = find.descendant(
+      of: find.byType(GratitudeCard),
+      matching: find.byType(ElevatedButton),
+    );
+    await tester.ensureVisible(saveBtn);
+    await tester.tap(saveBtn);
+    await tester.pump(const Duration(milliseconds: 200));
+
+    editable = tester.widget<EditableText>(find.descendant(
+      of: gratitudeFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isFalse);
+
+    await controller.disposeResources();
+  });
+
+  testWidgets('Keyboard B: No focus restoration after NoteModal or Reset All Data',
+      timeout: const Timeout(Duration(seconds: 15)), (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final controller = await buildReadyController();
+    await tester.pumpWidget(AngerClickApp(controller: controller));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final gratitudeFieldFinder = find.descendant(
+      of: find.byType(GratitudeCard),
+      matching: find.byType(TextField),
+    );
+    await tester.ensureVisible(gratitudeFieldFinder);
+    await tester.pump();
+    await tester.tap(gratitudeFieldFinder);
+    await tester.pump();
+    await tester.enterText(gratitudeFieldFinder, 'Temp note');
+    await tester.pump();
+
+    // Open NoteModal via Rage button and Cancel -> must NOT restore focus to GratitudeCard
+    final rageBtn = find.byIcon(Icons.bolt);
+    await tester.ensureVisible(rageBtn);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(rageBtn);
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(NoteModal), findsOneWidget);
+
+    await tester.ensureVisible(find.text('Cancel'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Cancel'));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    var editable = tester.widget<EditableText>(find.descendant(
+      of: gratitudeFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isFalse);
+
+    // Re-focus GratitudeCard, open ResetModal, confirm Reset -> text empty AND unfocused
+    await tester.ensureVisible(gratitudeFieldFinder);
+    await tester.tap(gratitudeFieldFinder);
+    await tester.pump();
+    expect(
+      tester
+          .widget<EditableText>(find.descendant(
+            of: gratitudeFieldFinder,
+            matching: find.byType(EditableText),
+          ))
+          .focusNode
+          .hasFocus,
+      isTrue,
+    );
+
+    final resetBtn = find.byTooltip('Reset All Data?');
+    await tester.ensureVisible(resetBtn);
+    await tester.tap(resetBtn);
+    await tester.pump(const Duration(milliseconds: 350));
+    await tester.tap(find.text('Yes, Reset'));
+    await tester.pump(const Duration(milliseconds: 350));
+
+    final fieldAfterReset = tester.widget<TextField>(gratitudeFieldFinder);
+    expect(fieldAfterReset.controller?.text ?? '', isEmpty);
+
+    editable = tester.widget<EditableText>(find.descendant(
+      of: gratitudeFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isFalse);
+
+    await controller.disposeResources();
+  });
+
+  testWidgets('Keyboard C: NoteModal notes field uses done action and unfocuses on tap outside',
+      timeout: const Timeout(Duration(seconds: 15)), (tester) async {
+    tester.view.physicalSize = const Size(430, 932);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    final controller = await buildReadyController();
+    await tester.pumpWidget(AngerClickApp(controller: controller));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+
+    await tester.tap(find.byIcon(Icons.bolt));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(find.byType(NoteModal), findsOneWidget);
+
+    final notesFieldFinder = find
+        .descendant(
+          of: find.byType(NoteModal),
+          matching: find.byType(TextField),
+        )
+        .first;
+    final notesWidget = tester.widget<TextField>(notesFieldFinder);
+    expect(notesWidget.textInputAction, TextInputAction.done);
+
+    await tester.ensureVisible(notesFieldFinder);
+    await tester.tap(notesFieldFinder);
+    await tester.pump();
+    await tester.enterText(notesFieldFinder, 'Traffic');
+    await tester.pump();
+
+    var editable = tester.widget<EditableText>(find.descendant(
+      of: notesFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isTrue);
+
+    await tester.tap(find.text('Record Episode'));
+    await tester.pump();
+
+    editable = tester.widget<EditableText>(find.descendant(
+      of: notesFieldFinder,
+      matching: find.byType(EditableText),
+    ));
+    expect(editable.focusNode.hasFocus, isFalse);
 
     await controller.disposeResources();
   });

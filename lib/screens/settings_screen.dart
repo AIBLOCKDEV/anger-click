@@ -21,6 +21,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.dispose();
   }
 
+  void _addCustomTrigger() {
+    final text = _customTriggerController.text.trim();
+    if (text.isEmpty) {
+      FocusManager.instance.primaryFocus?.unfocus();
+      return;
+    }
+    widget.controller.addCustomTrigger(text);
+    _customTriggerController.clear();
+    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
   Future<void> _restoreBackup() async {
     final l10n = AppLocalizations.of(context)!;
     final confirmed = await showDialog<bool>(
@@ -67,6 +78,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           appBar: AppBar(title: Text(l10n.settingsTitle)),
           body: SafeArea(
             child: ListView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.all(16),
               children: [
                 _SectionHeader(title: l10n.settingsSectionGoals),
@@ -151,6 +163,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             Expanded(
                               child: TextField(
                                 controller: _customTriggerController,
+                                textInputAction: TextInputAction.done,
+                                onSubmitted: (_) => _addCustomTrigger(),
+                                onTapOutside: (_) =>
+                                    FocusManager.instance.primaryFocus?.unfocus(),
                                 decoration: InputDecoration(
                                   hintText: l10n.addCustomTriggerHint,
                                   isDense: true,
@@ -160,13 +176,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             const SizedBox(width: 8),
                             IconButton.filledTonal(
-                              onPressed: () {
-                                final text =
-                                    _customTriggerController.text.trim();
-                                if (text.isEmpty) return;
-                                widget.controller.addCustomTrigger(text);
-                                _customTriggerController.clear();
-                              },
+                              onPressed: _addCustomTrigger,
                               icon: const Icon(Icons.add),
                             ),
                           ],

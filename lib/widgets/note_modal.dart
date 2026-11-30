@@ -105,6 +105,7 @@ class _NoteModalState extends State<NoteModal> {
         top: 16,
       ),
       child: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -152,7 +153,11 @@ class _NoteModalState extends State<NoteModal> {
             const SizedBox(height: 8),
             TextField(
               controller: _notesController,
-              maxLines: 2,
+              minLines: 2,
+              maxLines: 3,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => FocusManager.instance.primaryFocus?.unfocus(),
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
               decoration: InputDecoration(
                 hintText: l10n.notesHint,
                 border: OutlineInputBorder(
@@ -199,6 +204,8 @@ class _NoteModalState extends State<NoteModal> {
                     controller: _customTriggerController,
                     textInputAction: TextInputAction.done,
                     onSubmitted: (_) => _addCustomTag(),
+                    onTapOutside: (_) =>
+                        FocusManager.instance.primaryFocus?.unfocus(),
                     decoration: InputDecoration(
                       hintText: l10n.addCustomTriggerHint,
                       isDense: true,
@@ -220,12 +227,16 @@ class _NoteModalState extends State<NoteModal> {
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    Navigator.of(context).pop();
+                  },
                   child: Text(l10n.actionCancel),
                 ),
                 const SizedBox(width: 8),
                 ElevatedButton(
                   onPressed: () {
+                    FocusManager.instance.primaryFocus?.unfocus();
                     final notesText = _notesController.text.trim();
                     Navigator.of(context).pop(
                       EpisodeFormResult(

@@ -10,12 +10,14 @@ class GratitudeCard extends StatefulWidget {
     required this.yesterdayEntry,
     required this.pastEntries,
     required this.onSave,
+    this.resetVersion = 0,
   });
 
   final GratitudeEntry? todayEntry;
   final GratitudeEntry? yesterdayEntry;
   final List<GratitudeEntry> pastEntries;
   final ValueChanged<String> onSave;
+  final int resetVersion;
 
   @override
   State<GratitudeCard> createState() => _GratitudeCardState();
@@ -23,6 +25,7 @@ class GratitudeCard extends StatefulWidget {
 
 class _GratitudeCardState extends State<GratitudeCard> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
   bool _dirty = false;
 
   @override
@@ -34,7 +37,8 @@ class _GratitudeCardState extends State<GratitudeCard> {
   @override
   void didUpdateWidget(covariant GratitudeCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.todayEntry?.text != widget.todayEntry?.text ||
+    if (oldWidget.resetVersion != widget.resetVersion ||
+        oldWidget.todayEntry?.text != widget.todayEntry?.text ||
         oldWidget.todayEntry?.id != widget.todayEntry?.id) {
       _syncFromProps();
     }
@@ -45,16 +49,21 @@ class _GratitudeCardState extends State<GratitudeCard> {
     if (_controller.text != incoming) {
       _controller.text = incoming;
     }
+    if (incoming.isEmpty && _focusNode.hasFocus) {
+      _focusNode.unfocus();
+    }
     _dirty = false;
   }
 
   @override
   void dispose() {
+    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   void _showPastEntriesSheet() {
+    FocusManager.instance.primaryFocus?.unfocus();
     final l10n = AppLocalizations.of(context)!;
     showModalBottomSheet<void>(
       context: context,
@@ -173,7 +182,12 @@ class _GratitudeCardState extends State<GratitudeCard> {
             const SizedBox(height: 8),
             TextField(
               controller: _controller,
+              focusNode: _focusNode,
+              minLines: 2,
               maxLines: 3,
+              textInputAction: TextInputAction.done,
+              onSubmitted: (_) => _focusNode.unfocus(),
+              onTapOutside: (_) => FocusManager.instance.primaryFocus?.unfocus(),
               onChanged: (_) => setState(() => _dirty = true),
               decoration: InputDecoration(
                 hintText: l10n.gratitudeHint,
@@ -191,6 +205,7 @@ class _GratitudeCardState extends State<GratitudeCard> {
                     : () {
                         final text = _controller.text.trim();
                         if (text.isEmpty) return;
+                        FocusManager.instance.primaryFocus?.unfocus();
                         widget.onSave(text);
                         setState(() => _dirty = false);
                         ScaffoldMessenger.of(context).showSnackBar(
