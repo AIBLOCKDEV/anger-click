@@ -1,101 +1,36 @@
-# Anger Click - Flutter App
+# Anger Click
 
-A Flutter application to track anger episodes and improve emotional control.
+Aplicación Flutter multiplataforma (**Android**, **iOS** y **macOS**) para registrar episodios de ira, regular el sistema nervioso con respiración guiada y entender detonantes emocionales con un enfoque de **privacidad primero** y costo de servidor **\$0/mes**.
 
-## Features
+## Características principales
 
-- Track anger episodes with intensity, notes, and triggers
-- View statistics: daily, weekly, monthly, yearly
-- Progress tracking with daily limits
-- Streak system
-- Level/XP system
-- Interactive charts (trends and triggers)
-- Gratitude journal
-- Zen mode (breathing exercises)
-- Onboarding flow
+- **Registro rápido y privado (`NoteModal`):** Intensidad 1–10, notas personales (solo en el teléfono) y detonantes predefinidos o propios.
+- **Base de datos local SQLite (`sqflite`):** Fuente única de verdad con migración automática e idempotente desde `SharedPreferences`, conteos exactos por semana ISO/mes/año y libro diario de XP y rachas que premia días con `0` episodios.
+- **Telemetría anónima *opt-in* para analítica e IA (`Supabase PostgreSQL`):**
+  - Desactivada por defecto; consentimiento explícito en onboarding o diálogo único de actualización.
+  - Cola *offline* (`telemetry_outbox`) con secuencia relativa por cohorte (`client_seq`) sin exponer fechas calendario ni PII.
+  - Cero texto libre: notas y gratitud jamás salen del dispositivo y todo detonante propio se envía como `'custom'`.
+  - Base *write-only* con RLS y RPCs `ingest_anonymous_events` + `delete_cohort_events`, más vista SQL `public.v_ml_training_episodes` lista para exportar a CSV/Python.
+- **Coach en el dispositivo (`LocalPatternCoachService`, \$0):** Analiza intensidad, franja horaria pico y detonantes recurrentes, además de generar un resumen cada 7 episodios nuevos.
+- **Modo Zen guiado (`ZenModal`):** Protocolos `4-4-4-4`, `4-4-6` y `4-7-8` con feedback háptico.
+- **Portabilidad y UX:** Exportación CSV (RFC 4180), respaldo/restauración JSON transaccional, historial completo filtrable y editable, diario de gratitud, modo oscuro e internacionalización **ES/EN**.
 
-## Getting Started
-
-### Prerequisites
-
-- Flutter SDK (3.0.0 or higher)
-- Android Studio or VS Code with Flutter extensions
-- Android SDK (minimum SDK 21)
-
-### Installation
-
-1. Navigate to the app directory:
-   ```bash
-   cd app
-   ```
-
-2. Get Flutter dependencies:
-   ```bash
-   flutter pub get
-   ```
-
-3. Run the app:
-   ```bash
-   flutter run
-   ```
-
-### Building APK
-
-To build an APK for release:
+## Requisitos y ejecución local
 
 ```bash
-flutter build apk --release
+flutter pub get
+flutter gen-l10n
+flutter analyze --fatal-infos
+flutter test
+flutter run
 ```
 
-The APK will be generated at:
-```
-app/build/app/outputs/flutter-apk/app-release.apk
-```
-
-### Building App Bundle (for Play Store)
-
-To build an App Bundle:
+Para activar la sincronización anónima con tu proyecto Supabase:
 
 ```bash
-flutter build appbundle --release
+flutter run \
+  --dart-define=SUPABASE_URL=https://TU_PROYECTO.supabase.co \
+  --dart-define=SUPABASE_ANON_KEY=TU_ANON_KEY
 ```
 
-## Project Structure
-
-```
-lib/
-  ├── main.dart              # App entry point
-  ├── models/                # Data models
-  │   ├── app_state.dart
-  │   └── rage_episode.dart
-  ├── screens/               # App screens
-  │   └── home_screen.dart
-  ├── services/              # Business logic
-  │   └── data_manager.dart
-  ├── utils/                 # Utility functions
-  │   └── date_utils.dart
-  └── widgets/               # Reusable widgets
-      ├── charts_section.dart
-      ├── current_status_card.dart
-      ├── gratitude_card.dart
-      ├── history_section.dart
-      ├── note_modal.dart
-      ├── onboarding_modal.dart
-      ├── progress_card.dart
-      ├── reset_modal.dart
-      ├── warning_modal.dart
-      └── zen_modal.dart
-```
-
-## Dependencies
-
-- `flutter`: SDK
-- `shared_preferences`: Local data persistence
-- `fl_chart`: Charts and graphs
-- `intl`: Internationalization and date formatting
-- `http`: HTTP requests (for future AI features)
-
-## License
-
-This project is for personal use.
-
+Consulta [docs/store-launch-checklist.md](docs/store-launch-checklist.md) para el despliegue en Google Play, App Store y exportación del dataset ML.
